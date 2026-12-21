@@ -1893,6 +1893,10 @@ body:has(.marcador-tablero) .nav { display: none; }
 .sala-orden-tiro li { display: flex; align-items: center; gap: .5rem; }
 .sala-orden-tiro-nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sala-orden-tiro .admin-link-btn { padding: .1rem .5rem; }
+.sala-dispositivo { display: flex; flex-direction: column; gap: .4rem; margin-top: .6rem; }
+.sala-dispositivo-lista { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: .2rem; }
+.sala-dispositivo-lista li { display: flex; align-items: center; gap: .5rem; justify-content: space-between; }
+.sala-dispositivo-lista .admin-link-btn { padding: .1rem .5rem; }
 
 /* ---- Gestión del club: hoja de inscripciones (AdminGestionClub.jsx) ----
    Tabla tipo Excel en escritorio; en móvil cada fila pasa a ser una

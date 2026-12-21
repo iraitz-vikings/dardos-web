@@ -3,7 +3,7 @@ import CamarasPartida, { CamarasRival } from "./CamarasPartida.jsx";
 import MarcadorPartida, { esPartidaRemota, ladosListos } from "./MarcadorPartida.jsx";
 import { apiFetch } from "./apiHerramienta.js";
 import { CLUB } from "./club.js";
-import { ladoIdxDe, ladosDe, legsGanadosDe, ordenTiroDe } from "./ladosPartida.js";
+import { anfitrionesDe, ladoIdxDe, ladosDe, ladosDelDispositivo, legsGanadosDe, listosEfectivosDe, ordenTiroDe } from "./ladosPartida.js";
 import { useLang } from "./i18n.jsx";
 
 // Flujo público de juego con la herramienta de marcador, para partidos de
@@ -255,6 +255,150 @@ function SelectorJuegoAmbos({ onElegido, onSalir }) {
 
 // --- Sala de espera ---------------------------------------------------------
 
+// Varios jugadores en este dispositivo dentro de una partida remota
+// (2026-12-21, p.ej. dos juntos en un dispositivo y un tercero desde el suyo):
+// el que tiene la sesión de PIN abierta aquí añade a los que juegan a su lado
+// con el PIN de cada uno (o se lo crean aquí mismo si aún no tienen), y este
+// dispositivo lleva también sus turnos. Ver POST /:id/dispositivo en el
+// backend.
+function JugadoresEsteDispositivo({ partida, token, miJugadorId, nombresPorId, onActualizada }) {
+  const [jugadorId, setJugadorId] = useState("");
+  const [pin, setPin] = useState("");
+  const [pinRepetido, setPinRepetido] = useState("");
+  const [crearPin, setCrearPin] = useState(false);
+  const [abierto, setAbierto] = useState(false);
+  const [error, setError] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const anfitriones = anfitrionesDe(partida);
+  const misInvitados = Object.keys(anfitriones).filter((id) => anfitriones[id] === miJugadorId);
+  const miAnfitrion = anfitriones[miJugadorId] || null;
+  const anfitrionesOcupados = new Set(Object.values(anfitriones));
+  const candidatos = ladosDe(partida)
+    .flatMap((l) => l.jugadoresId)
+    .filter((id) => id !== miJugadorId && anfitriones[id] !== miJugadorId && !anfitrionesOcupados.has(id));
+
+  async function enviar(cuerpo) {
+    setEnviando(true);
+    setError("");
+    try {
+      const data = await apiFetch(`/api/partidas-herramienta/${partida.id}/dispositivo`, {
+        token,
+        method: "POST",
+        body: JSON.stringify(cuerpo),
+      });
+      onActualizada(data);
+      return true;
+    } catch (err) {
+      if (err.data?.sinPin) {
+        setCrearPin(true);
+        setPin("");
+        setPinRepetido("");
+        setError("Todavía no tiene PIN de partidas: elegid uno ahora (lo usará también para entrar desde su dispositivo).");
+      } else {
+        setError(err.status === 401 ? "PIN incorrecto." : err.message || "No se ha podido actualizar el dispositivo.");
+      }
+      return false;
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function anadir() {
+    if (!jugadorId) return setError("Elige quién juega aquí contigo.");
+    if (!/^\d{4}$/.test(pin)) return setError("Escribe su PIN de 4 dígitos.");
+    if (crearPin && pin !== pinRepetido) return setError("Los PIN no coinciden.");
+    const ok = await enviar({ jugadorId, pin, ...(crearPin ? { crearPin: true } : {}) });
+    if (ok) {
+      setJugadorId("");
+      setPin("");
+      setPinRepetido("");
+      setCrearPin(false);
+      setAbierto(false);
+    }
+  }
+
+  if (miAnfitrion) {
+    return (
+      <div className="sala-dispositivo">
+        <p className="chronicle-status" style={{ margin: 0 }}>
+          Estás apuntado para jugar en el dispositivo de <strong>{nombresPorId[miAnfitrion] || "otro jugador"}</strong>.
+          Si prefieres jugar desde este, pulsa Inicio aquí o quítate de allí.
+        </p>
+        {error && <p className="admin-msg admin-msg-error">{error}</p>}
+        <button type="button" className="admin-link-btn" disabled={enviando} onClick={() => enviar({ jugadorId: miJugadorId, quitar: true })}>
+          Quitarme de ese dispositivo
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="sala-dispositivo">
+      {misInvitados.length > 0 && (
+        <>
+          <p className="chronicle-status" style={{ margin: 0 }}>Juegan en este dispositivo contigo:</p>
+          <ul className="sala-dispositivo-lista">
+            {misInvitados.map((id) => (
+              <li key={id}>
+                <span>{nombresPorId[id] || id}</span>
+                <button type="button" className="admin-link-btn" disabled={enviando} onClick={() => enviar({ jugadorId: id, quitar: true })}>
+                  Quitar
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {candidatos.length > 0 && !abierto && (
+        <button type="button" className="admin-link-btn" onClick={() => setAbierto(true)}>
+          + ¿Juega alguien más aquí contigo? (el resto, desde su dispositivo)
+        </button>
+      )}
+      {abierto && (
+        <div className="admin-form" style={{ padding: 0 }}>
+          <label>
+            Quién juega en este dispositivo
+            <select
+              value={jugadorId}
+              onChange={(e) => {
+                setJugadorId(e.target.value);
+                setCrearPin(false);
+                setPin("");
+                setPinRepetido("");
+                setError("");
+              }}
+            >
+              <option value="">— Elige —</option>
+              {candidatos.map((id) => (
+                <option key={id} value={id}>{nombresPorId[id] || id}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {crearPin ? "Elige su PIN (4 dígitos)" : "Su PIN de partidas"}
+            <input type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} />
+          </label>
+          {crearPin && (
+            <label>
+              Repite su PIN
+              <input type="password" inputMode="numeric" maxLength={4} value={pinRepetido} onChange={(e) => setPinRepetido(e.target.value.replace(/\D/g, "").slice(0, 4))} />
+            </label>
+          )}
+          <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
+            <button type="button" disabled={enviando} onClick={anadir}>
+              {crearPin ? "Crear PIN y añadir" : "Añadir a este dispositivo"}
+            </button>
+            <button type="button" className="admin-link-btn" disabled={enviando} onClick={() => { setAbierto(false); setError(""); }}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <p className="admin-msg admin-msg-error">{error}</p>}
+    </div>
+  );
+}
+
 // Antes de empezar: cada uno activa y revisa sus cámaras (una o dos), ve las
 // del rival (en cuanto ha dado su "Todo correcto"), se saludan, y cuando los
 // dos lados pulsan "Inicio" aparece el marcador, cada uno en su dispositivo.
@@ -263,13 +407,15 @@ function SelectorJuegoAmbos({ onElegido, onSalir }) {
 //
 // En torneo/liga (pedido de Iraitz, 2026-10-30) además se puede empezar con
 // los dos lados en este mismo dispositivo, como se jugaba antes.
-function SalaEspera({ partida, token, miJugadorId, modoClub, camarasRival, miRevisada, onActualizada, onJugarAqui }) {
+function SalaEspera({ partida, token, miJugadorId, modoClub, camarasRival, miRevisada, nombresPorId, onActualizada, onJugarAqui }) {
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const listos = partida.listosInicio || [];
-  const yoListo = listos.includes(miJugadorId);
+  const listos = listosEfectivosDe(partida);
+  const yoListo = (partida.listosInicio || []).includes(miJugadorId);
   const lados = ladosDe(partida);
   const miLadoIdx = ladoIdxDe(partida, miJugadorId);
+  const ladosAqui = modoClub ? [] : ladosDelDispositivo(partida, miJugadorId);
+  const conInvitados = ladosAqui.length > 1;
   const orden = ordenTiroDe(partida);
   const varios = lados.length > 2;
 
@@ -321,12 +467,12 @@ function SalaEspera({ partida, token, miJugadorId, modoClub, camarasRival, miRev
         <ol className="sala-orden-tiro">
           {orden.map((ladoIdx, pos) => {
             const lado = lados[ladoIdx];
-            const listo = lado.jugadoresId.some((id) => listos.includes(id));
+            const listo = lado.jugadoresId.some((id) => listos.has(id));
             return (
               <li key={ladoIdx}>
                 <span className="sala-orden-tiro-nombre">
                   {pos + 1}. {lado.etiqueta}
-                  {ladoIdx === miLadoIdx ? " (tú)" : ""}
+                  {ladoIdx === miLadoIdx ? " (tú)" : ladosAqui.includes(ladoIdx) ? " (en este dispositivo)" : ""}
                 </span>
                 <span className="sala-orden-tiro-estado" title={listo ? "Ha pulsado Inicio" : "Todavía no ha pulsado Inicio"}>
                   {listo ? "✅" : "⏳"}
@@ -350,15 +496,24 @@ function SalaEspera({ partida, token, miJugadorId, modoClub, camarasRival, miRev
         </button>
       )}
       {!modoClub && <>
+      <JugadoresEsteDispositivo
+        partida={partida}
+        token={token}
+        miJugadorId={miJugadorId}
+        nombresPorId={nombresPorId}
+        onActualizada={onActualizada}
+      />
       <button type="button" disabled={enviando} onClick={() => enviar("listo", { listo: !yoListo }, "No se ha podido marcar tu Inicio.")}>
-        {yoListo ? "Cancelar (aún no estoy listo)" : "▶ Inicio (cada uno en su dispositivo)"}
+        {yoListo
+          ? conInvitados ? "Cancelar (aún no estamos listos)" : "Cancelar (aún no estoy listo)"
+          : conInvitados ? "▶ Inicio (los de aquí en este dispositivo, el resto en el suyo)" : "▶ Inicio (cada uno en su dispositivo)"}
       </button>
       {yoListo && (
         <p className="chronicle-status">
           Esperando a que {varios ? "los demás pulsen" : "tu rival pulse"} Inicio en su dispositivo…
         </p>
       )}
-      {!yoListo && (
+      {!yoListo && !conInvitados && (
         <>
           <p className="chronicle-status" style={{ margin: ".8rem 0 0" }}>
             ¿Jugáis {varios ? "todos" : "los dos"} en este dispositivo, junto a la diana?
@@ -403,13 +558,19 @@ function PartidaCompleta({ partida, token, miJugadorId, modoClub, onSalir }) {
   // llevar otro marcador a la vez.
   // La tablet del club es justamente ese dispositivo (sus amistosos nacen ya en local).
   const localEnOtro = !modoClub && partidaActual.modoJuego === "local" && !localAqui;
+  // Partida remota en la que este jugador juega en el dispositivo de otro
+  // (ver JugadoresEsteDispositivo): sus turnos los lleva aquel, así que aquí
+  // no se abre un segundo marcador salvo que se pida.
+  const [seguirAqui, setSeguirAqui] = useState(false);
+  const miAnfitrion = !modoClub && anfitrionesDe(partidaActual)[miJugadorId];
+  const invitadoEnOtro = !!miAnfitrion && esRemota && !enSala && !seguirAqui;
   useEffect(() => {
     if (!enSala) return undefined;
     const intervalo = setInterval(async () => {
       try {
         const data = await apiFetch(`/api/partidas-herramienta/${partidaActual.id}`, { token });
         setPartidaActual((p) =>
-          JSON.stringify([p.listosInicio, p.modoJuego, p.ordenLados]) === JSON.stringify([data.listosInicio, data.modoJuego, data.ordenLados]) ? p : data
+          JSON.stringify([p.listosInicio, p.modoJuego, p.ordenLados, p.anfitriones]) === JSON.stringify([data.listosInicio, data.modoJuego, data.ordenLados, data.anfitriones]) ? p : data
         );
       } catch { /* se reintenta en el siguiente sondeo */ }
     }, 2500);
@@ -459,6 +620,25 @@ function PartidaCompleta({ partida, token, miJugadorId, modoClub, onSalir }) {
     );
   }
 
+  if (invitadoEnOtro) {
+    const lados = ladosDe(partidaActual);
+    const nombreAnfitrion =
+      lados.flatMap((l) => l.jugadoresId.map((id, i) => [id, l.nombres[i] || l.etiqueta])).find(([id]) => id === miAnfitrion)?.[1] || "otro jugador";
+    return (
+      <div className="admin-form" style={{ maxWidth: 460 }}>
+        <p className="chronicle-status" style={{ margin: 0 }}>
+          Juegas este partido en el dispositivo de <strong>{nombreAnfitrion}</strong>: tus turnos se llevan desde allí.
+        </p>
+        <button type="button" className="admin-link-btn" onClick={() => setSeguirAqui(true)}>
+          Ver el marcador en este dispositivo igualmente
+        </button>
+        <button type="button" className="admin-link-btn" onClick={onSalir}>
+          ← Volver a mis partidos
+        </button>
+      </div>
+    );
+  }
+
   // CamarasPartida vive FUERA del marcador con key=legs.length (más abajo):
   // así la emisión/recepción WebRTC no se corta ni se reconecta entre legs,
   // solo cuando el partido entero empieza o termina — ver CamarasPartida.jsx
@@ -472,9 +652,9 @@ function PartidaCompleta({ partida, token, miJugadorId, modoClub, onSalir }) {
   });
   // Rivales de los que interesa el estado de sus cámaras: los de los otros
   // lados, en la sala y en partida remota (en local están delante, en este
-  // mismo dispositivo).
-  const miLadoIdx = ladoIdxDe(partidaActual, miJugadorId);
-  const idsRivales = ladosDe(partidaActual).flatMap((l, i) => (i === miLadoIdx ? [] : l.jugadoresId));
+  // mismo dispositivo). Tampoco los que juegan en este dispositivo conmigo.
+  const ladosAqui = ladosDelDispositivo(partidaActual, miJugadorId);
+  const idsRivales = ladosDe(partidaActual).flatMap((l, i) => (ladosAqui.includes(i) ? [] : l.jugadoresId));
   // Streams de las cámaras del rival (los guarda aquí, fuera del marcador, para
   // que sobrevivan al remontaje de cada leg) y se pintan en el hueco del
   // teclado cuando le toca tirar al rival.
@@ -493,6 +673,7 @@ function PartidaCompleta({ partida, token, miJugadorId, modoClub, onSalir }) {
           modoClub={modoClub}
           camarasRival={camarasRival}
           miRevisada={miRevisada}
+          nombresPorId={nombresPorId}
           onActualizada={setPartidaActual}
           onJugarAqui={jugarAqui}
         />
