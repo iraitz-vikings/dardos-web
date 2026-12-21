@@ -2025,3 +2025,31 @@ body:has(.marcador-tablero) .nav { display: none; }
 .controles-voz { margin: .4rem 0 .6rem; }
 .controles-voz-botones { display: flex; gap: .4rem; flex-wrap: wrap; }
 .controles-voz-frase { font-size: .82rem; color: var(--bone-dim); margin: .4rem 0 0; }
+
+/* Ventana de juego (VentanaJuego.jsx): la partida ocupa toda la pantalla por
+   encima de la web y la página de debajo no se mueve. El scroll, si hace
+   falta (pantallas bajas), es solo el de la propia ventana y no "rebota" a
+   la página ni dispara el tirar-para-recargar del móvil. */
+html.ventana-juego-abierta,
+html.ventana-juego-abierta body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.ventana-juego {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--iron);
+  background-image:
+    radial-gradient(ellipse 1100px 640px at 50% 0%, #26201a 0%, transparent 55%),
+    radial-gradient(ellipse 800px 500px at 90% 100%, #201414 0%, transparent 60%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding:
+    max(.8rem, env(safe-area-inset-top))
+    max(.8rem, env(safe-area-inset-right))
+    max(.8rem, env(safe-area-inset-bottom))
+    max(.8rem, env(safe-area-inset-left));
+}
+.ventana-juego-contenido { max-width: 1100px; margin: 0 auto; }

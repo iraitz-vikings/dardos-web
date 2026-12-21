@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import CamarasPartida, { CamarasRival } from "./CamarasPartida.jsx";
 import MarcadorPartida, { esPartidaRemota, ladosListos } from "./MarcadorPartida.jsx";
 import { apiFetch } from "./apiHerramienta.js";
+import VentanaJuego from "./VentanaJuego.jsx";
 import { CLUB } from "./club.js";
 import { anfitrionesDe, ladoIdxDe, ladosDe, ladosDelDispositivo, legsGanadosDe, listosEfectivosDe, ordenTiroDe } from "./ladosPartida.js";
 import { useLang } from "./i18n.jsx";
@@ -893,17 +894,21 @@ export default function AccesoHerramienta({ activa, entidadTipo, entidadId, enti
         </>
       )}
 
+      {/* La partida (sala de espera y marcador) se abre en su propia ventana
+          a pantalla completa, por encima de la página: ver VentanaJuego.jsx. */}
       {token && partida && (
-        <PartidaCompleta
-          partida={partida}
-          token={token}
-          miJugadorId={jugador?.id}
-          modoClub={modoClub}
-          onSalir={() => {
-            setPartida(null);
-            setPendienteElegido(null);
-          }}
-        />
+        <VentanaJuego>
+          <PartidaCompleta
+            partida={partida}
+            token={token}
+            miJugadorId={jugador?.id}
+            modoClub={modoClub}
+            onSalir={() => {
+              setPartida(null);
+              setPendienteElegido(null);
+            }}
+          />
+        </VentanaJuego>
       )}
     </div>
   );

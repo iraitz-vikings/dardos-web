@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLang } from "./i18n.jsx";
 import MarcadorPartida from "./MarcadorPartida.jsx";
+import VentanaJuego from "./VentanaJuego.jsx";
 import { construirUnidades } from "./dardosLogica.js";
 
 // Partida libre del VikingsCounter (pestaña "Local"), para cuando se juega
@@ -271,25 +272,30 @@ function PartidaLibre({ juego, configBase, reglas, onNuevaPartida }) {
     const legsParaGanar = Math.floor(partida.alMejorDe / 2) + 1;
     const ganador = partida.lados[partida.legsGanadosLados.findIndex((n) => n >= legsParaGanar)];
     return (
-      <div className="admin-form" style={{ maxWidth: 460 }}>
-        <p className="admin-msg admin-msg-ok" style={{ fontSize: "1rem" }}>
-          {t("marcador.ganaPartido").replace("{etiqueta}", ganador.etiqueta).replace("{resultado}", partida.legsGanadosLados.join(" - "))}
-        </p>
-        <button type="button" onClick={onNuevaPartida}>{t("marcador.nuevaPartida")}</button>
-      </div>
+      <VentanaJuego>
+        <div className="admin-form" style={{ maxWidth: 460 }}>
+          <p className="admin-msg admin-msg-ok" style={{ fontSize: "1rem" }}>
+            {t("marcador.ganaPartido").replace("{etiqueta}", ganador.etiqueta).replace("{resultado}", partida.legsGanadosLados.join(" - "))}
+          </p>
+          <button type="button" onClick={onNuevaPartida}>{t("marcador.nuevaPartida")}</button>
+        </div>
+      </VentanaJuego>
     );
   }
 
+  // Partida en curso: en su propia ventana a pantalla completa (VentanaJuego.jsx).
   return (
-    <MarcadorPartida
-      key={partida.legs.length}
-      partida={partida}
-      esRemota={false}
-      onLegTerminado={terminarLeg}
-      onActualizada={setPartida}
-      onSalir={onNuevaPartida}
-      textoSalir={t("marcador.nuevaPartida")}
-    />
+    <VentanaJuego>
+      <MarcadorPartida
+        key={partida.legs.length}
+        partida={partida}
+        esRemota={false}
+        onLegTerminado={terminarLeg}
+        onActualizada={setPartida}
+        onSalir={onNuevaPartida}
+        textoSalir={t("marcador.nuevaPartida")}
+      />
+    </VentanaJuego>
   );
 }
 
