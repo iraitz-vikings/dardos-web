@@ -7,7 +7,7 @@ import { CabeceraPartida, CuadroJugador, fmtProm, fmtPct } from "./CuadroJugador
 import useModoEntrada from "./useModoEntrada.js";
 import { apiFetch } from "./apiHerramienta.js";
 import { useLang } from "./i18n.jsx";
-import { construirUnidadesPartida, ladoDeUnidad, ladoIdxDe, ladosDe, legsGanadosDe } from "./ladosPartida.js";
+import { construirUnidadesPartida, ladoDeUnidad, ladosDe, ladosDelDispositivo, legsGanadosDe, listosEfectivosDe } from "./ladosPartida.js";
 import {
   buscarCierre,
   calcularPuntosCricket,
@@ -131,15 +131,19 @@ function EstadoFinLeg({ fase, errorEnvio, onReintentar }) {
 // "remoto"). Cualquier partida — torneo, liga o amistoso — se puede jugar
 // también en local, todos en un dispositivo (modoJuego "local"; 2026-10-30).
 // Amistosos de antes de existir modoJuego: remotos, como entonces.
+// Desde 2026-12-21 un dispositivo puede llevar varios lados en remoto (p.ej.
+// dos jugadores juntos y un tercero desde el suyo): ver ladosDelDispositivo.
 export function esPartidaRemota(partida) {
   return partida.modoJuego ? partida.modoJuego === "remoto" : !!partida.amistosa;
 }
 
 // Sala completada: cada lado tiene al menos un jugador que ha pulsado
 // "Inicio" (en parejas basta con uno, ver POST /:id/listo en el backend).
+// Los que juegan en el dispositivo de otro cuentan como listos en cuanto lo
+// está su anfitrión.
 export function ladosListos(partida) {
-  const listos = partida.listosInicio || [];
-  return ladosDe(partida).every((l) => l.jugadoresId.some((id) => listos.includes(id)));
+  const listos = listosEfectivosDe(partida);
+  return ladosDe(partida).every((l) => l.jugadoresId.some((id) => listos.has(id)));
 }
 
 // Últimas visitas por posición de turno, todas vacías.
@@ -200,7 +204,7 @@ function useEnvioVisita({ partida, token, esRemota, esMiTurno, activo, unidades,
 //   actual (tablero Y estadísticas) — onEstadoRemoto;
 // - si sigue tirando el rival, se muestra su visita en curso (tablero y
 //   dardos que lleva) para seguirla en directo — onVistaRival.
-function useSondeoTurnoRemoto({ partida, token, miLadoIdx, esRemota, esMiTurno, activo, onEstadoRemoto, onVistaRival, onActualizada }) {
+function useSondeoTurnoRemoto({ partida, token, misLados, esRemota, esMiTurno, activo, onEstadoRemoto, onVistaRival, onActualizada }) {
   const ultimaVista = useRef(null);
   useEffect(() => {
     if (!esRemota || esMiTurno || !activo) return undefined;
@@ -213,7 +217,7 @@ function useSondeoTurnoRemoto({ partida, token, miLadoIdx, esRemota, esMiTurno, 
           }
           const v = fresca.visitaEnCurso;
           if (!v || !Array.isArray(v.unidades)) return;
-          if (ladoDeUnidad(v.unidades[v.turnoIdx], v.turnoIdx) === miLadoIdx) {
+          if (misLados.includes(ladoDeUnidad(v.unidades[v.turnoIdx], v.turnoIdx))) {
             onEstadoRemoto(v);
             return;
           }
@@ -226,7 +230,7 @@ function useSondeoTurnoRemoto({ partida, token, miLadoIdx, esRemota, esMiTurno, 
     }, 2000);
     return () => clearInterval(intervalo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [esRemota, esMiTurno, activo, partida.id, partida.legs.length, miLadoIdx, token]);
+  }, [esRemota, esMiTurno, activo, partida.id, partida.legs.length, misLados.join(","), token]);
 }
 
 // Visita del rival en curso (partida remota), en el hueco del teclado
@@ -600,8 +604,10 @@ function MarcadorPartida501({ partida, token, miJugadorId, esRemota, onLegTermin
     setFinVisita(false);
   }
 
-  const miLadoIdx = ladoIdxDe(partida, miJugadorId);
-  const esMiTurno = !esRemota || ladoDeUnidad(unidades[turnoIdx], turnoIdx) === miLadoIdx;
+  // Lados que lleva este dispositivo: el mío y los de quien juegue en él
+  // conmigo (ver ladosDelDispositivo).
+  const misLados = ladosDelDispositivo(partida, miJugadorId);
+  const esMiTurno = !esRemota || misLados.includes(ladoDeUnidad(unidades[turnoIdx], turnoIdx));
   const [tiradasRival, setTiradasRival] = useState([]);
 
   useEnvioVisita({
@@ -622,7 +628,7 @@ function MarcadorPartida501({ partida, token, miJugadorId, esRemota, onLegTermin
   useSondeoTurnoRemoto({
     partida,
     token,
-    miLadoIdx,
+    misLados,
     esRemota,
     esMiTurno,
     activo: ganadorIdx === null && fase === "jugando",
@@ -898,8 +904,10 @@ function MarcadorPartidaCricket({ partida, token, miJugadorId, esRemota, onLegTe
     setFinVisita(false);
   }
 
-  const miLadoIdx = ladoIdxDe(partida, miJugadorId);
-  const esMiTurno = !esRemota || ladoDeUnidad(unidades[turnoIdx], turnoIdx) === miLadoIdx;
+  // Lados que lleva este dispositivo: el mío y los de quien juegue en él
+  // conmigo (ver ladosDelDispositivo).
+  const misLados = ladosDelDispositivo(partida, miJugadorId);
+  const esMiTurno = !esRemota || misLados.includes(ladoDeUnidad(unidades[turnoIdx], turnoIdx));
   const [tiradasRival, setTiradasRival] = useState([]);
 
   useEnvioVisita({
@@ -919,7 +927,7 @@ function MarcadorPartidaCricket({ partida, token, miJugadorId, esRemota, onLegTe
   useSondeoTurnoRemoto({
     partida,
     token,
-    miLadoIdx,
+    misLados,
     esRemota,
     esMiTurno,
     activo: ganadorIdx === null && fase === "jugando",
