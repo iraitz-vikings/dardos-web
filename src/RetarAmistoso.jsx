@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { API_URL } from "./config.js";
+import { cuentaClubLogueada } from "./JuegoHerramienta.jsx";
 
 // "Retar a un amistoso" (plan "partido-amistoso-remoto", guardado en el
 // proyecto): un socio, desde la Zona de miembros, reta a otros jugadores del
@@ -22,11 +23,17 @@ function resumenAmistoso(p) {
   return `${lados.join(" vs ")} — ${p.finalizada ? legs.join("-") : "pendiente"}`;
 }
 
-export default function RetarAmistoso() {
+// Con la cuenta del club (la tablet del local) es "Nuevo amistoso local": la
+// cuenta no juega (sin "Tú" en la lista), el amistoso nace ya listo para
+// jugarse en la tablet y al crearlo se abre directamente (onCreado, o si no
+// se pasa, la página /partidas con esa partida).
+export default function RetarAmistoso({ onCreado } = {}) {
+  const modoClub = !!cuentaClubLogueada();
+  const listaInicial = modoClub ? [] : [{ yo: true }];
   const [jugadores, setJugadores] = useState([]);
   // Participantes en orden de tiro: { yo: true } | { jugadorId } |
   // { nombreNuevo }, lo mismo que espera POST /amistosa.
-  const [participantes, setParticipantes] = useState([{ yo: true }]);
+  const [participantes, setParticipantes] = useState(listaInicial);
   const [rivalJugadorId, setRivalJugadorId] = useState("");
   const [amigoNuevo, setAmigoNuevo] = useState("");
   const [juego, setJuego] = useState("501");
@@ -134,7 +141,11 @@ export default function RetarAmistoso() {
     if (amigoNuevo.trim()) lista = [...lista, { nombreNuevo: amigoNuevo.trim() }];
     else if (rivalJugadorId && !lista.some((p) => p.jugadorId === rivalJugadorId)) lista = [...lista, { jugadorId: rivalJugadorId }];
     if (lista.length < 2) {
-      setError("Añade al menos un rival: de la lista, o el nombre de un amigo nuevo.");
+      setError(
+        modoClub
+          ? "Añade al menos dos jugadores: de la lista, o el nombre de un amigo nuevo."
+          : "Añade al menos un rival: de la lista, o el nombre de un amigo nuevo."
+      );
       return;
     }
     if (lista.length > MAX_JUGADORES) {
@@ -158,8 +169,13 @@ export default function RetarAmistoso() {
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.error || "No se ha podido crear el amistoso.");
+      if (modoClub) {
+        if (onCreado) onCreado(data);
+        else window.location.href = `/partidas?partida=${data.id}`;
+        return;
+      }
       setCreado(data);
-      setParticipantes([{ yo: true }]);
+      setParticipantes(listaInicial);
       setRivalJugadorId("");
       setAmigoNuevo("");
       cargarMisAmistosos();
@@ -172,10 +188,10 @@ export default function RetarAmistoso() {
 
   const listaAmistosos = (
     <div className="admin-form" style={{ maxWidth: 460, marginBottom: "1.5rem" }}>
-      <h3 style={{ marginTop: 0 }}>Tus amistosos</h3>
+      <h3 style={{ marginTop: 0 }}>{modoClub ? "Amistosos del club" : "Tus amistosos"}</h3>
       {cargandoLista && <p className="chronicle-status">Cargando…</p>}
       {!cargandoLista && misAmistosos.length === 0 && (
-        <p className="chronicle-status">Todavía no tienes ningún amistoso.</p>
+        <p className="chronicle-status">{modoClub ? "Todavía no se ha creado ningún amistoso desde aquí." : "Todavía no tienes ningún amistoso."}</p>
       )}
       {!cargandoLista && misAmistosos.length > 0 && (
         <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
@@ -226,14 +242,22 @@ export default function RetarAmistoso() {
     <>
       {listaAmistosos}
       <form className="admin-form" style={{ maxWidth: 460 }} onSubmit={crear}>
-      <h3 style={{ marginTop: 0 }}>Retar a un amistoso</h3>
-      <p className="chronicle-status">
-        Fuera de liga/torneo, contra uno o varios jugadores del club (hasta {MAX_JUGADORES} en total). Cada uno desde su
-        móvil o todos en un mismo dispositivo: se elige al empezar.
-      </p>
+      <h3 style={{ marginTop: 0 }}>{modoClub ? "Nuevo amistoso local" : "Retar a un amistoso"}</h3>
+      {modoClub ? (
+        <p className="chronicle-status">
+          Fuera de liga/torneo, entre jugadores del club o amigos (de 2 a {MAX_JUGADORES}), todos en esta tablet. Cuenta
+          para las estadísticas de cada jugador, igual que un amistoso normal.
+        </p>
+      ) : (
+        <p className="chronicle-status">
+          Fuera de liga/torneo, contra uno o varios jugadores del club (hasta {MAX_JUGADORES} en total). Cada uno desde su
+          móvil o todos en un mismo dispositivo: se elige al empezar.
+        </p>
+      )}
 
       <div>
         <p className="chronicle-status" style={{ margin: "0 0 .3rem" }}>Jugadores, en orden de tiro:</p>
+        {participantes.length === 0 && <p className="chronicle-status" style={{ margin: 0 }}>Todavía nadie.</p>}
         <ol className="sala-orden-tiro">
           {participantes.map((p, pos) => (
             <li key={p.yo ? "yo" : p.jugadorId || `nuevo-${pos}-${p.nombreNuevo}`}>
@@ -247,7 +271,7 @@ export default function RetarAmistoso() {
       </div>
 
       <label>
-        Añadir rival (jugador del club)
+        {modoClub ? "Añadir jugador del club" : "Añadir rival (jugador del club)"}
         <select value={rivalJugadorId} onChange={(e) => { setRivalJugadorId(e.target.value); if (e.target.value) setAmigoNuevo(""); }}>
           <option value="">— elige uno —</option>
           {jugadores
@@ -314,7 +338,9 @@ export default function RetarAmistoso() {
 
       {error && <p className="admin-msg admin-msg-error">{error}</p>}
 
-      <button type="submit" disabled={enviando}>{enviando ? "Creando…" : "Crear amistoso"}</button>
+      <button type="submit" disabled={enviando}>
+        {enviando ? "Creando…" : modoClub ? "Crear y jugar en esta tablet" : "Crear amistoso"}
+      </button>
       </form>
     </>
   );

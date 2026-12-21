@@ -401,7 +401,8 @@ function PartidaCompleta({ partida, token, miJugadorId, modoClub, onSalir }) {
   const esRemota = esPartidaRemota(partidaActual);
   // Otro jugador ha elegido "Jugamos aquí" en SU dispositivo: este no debe
   // llevar otro marcador a la vez.
-  const localEnOtro = partidaActual.modoJuego === "local" && !localAqui;
+  // La tablet del club es justamente ese dispositivo (sus amistosos nacen ya en local).
+  const localEnOtro = !modoClub && partidaActual.modoJuego === "local" && !localAqui;
   useEffect(() => {
     if (!enSala) return undefined;
     const intervalo = setInterval(async () => {
