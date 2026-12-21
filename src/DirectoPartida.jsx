@@ -33,8 +33,31 @@ export function esPartidoEnDirecto(partido) {
   return !!(partido?.partidaHerramienta && !partido.partidaHerramienta.finalizada && !partido.ganador);
 }
 
+// Un partido de la página pública ya terminado y jugado con la herramienta:
+// se pueden ver sus estadísticas (completas y por leg) en la misma ventanita
+// (pedido de Iraitz, 2026-12-21). Partidos cerrados a mano por el admin sin
+// terminar la partida de la herramienta no tienen estadísticas completas.
+export function tieneEstadisticas(partido) {
+  return !!partido?.partidaHerramienta?.finalizada;
+}
+
 export function BotonDirecto({ partido, onVer }) {
-  if (!onVer || !esPartidoEnDirecto(partido)) return null;
+  if (!onVer) return null;
+  if (tieneEstadisticas(partido)) {
+    return (
+      <button
+        type="button"
+        className="directo-boton directo-boton-estadisticas"
+        onClick={(e) => {
+          e.stopPropagation();
+          onVer(partido);
+        }}
+      >
+        📊 Estadísticas
+      </button>
+    );
+  }
+  if (!esPartidoEnDirecto(partido)) return null;
   return (
     <button
       type="button"
@@ -234,6 +257,7 @@ export default function DirectoPartida({ partidaId, titulo, onCerrar }) {
   const [partida, setPartida] = useState(null);
   const [error, setError] = useState(null);
   const [verCamara, setVerCamara] = useState(false);
+  const terminada = !!partida?.finalizada;
 
   useEffect(() => {
     let vivo = true;
@@ -248,12 +272,13 @@ export default function DirectoPartida({ partidaId, titulo, onCerrar }) {
           if (vivo) setError(err.message || "No se ha podido cargar el marcador.");
         });
     cargar();
-    const intervalo = setInterval(cargar, INTERVALO_MS);
+    // Partido ya terminado: no cambia, no hace falta seguir consultando.
+    const intervalo = terminada ? null : setInterval(cargar, INTERVALO_MS);
     return () => {
       vivo = false;
-      clearInterval(intervalo);
+      if (intervalo) clearInterval(intervalo);
     };
-  }, [partidaId]);
+  }, [partidaId, terminada]);
 
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onCerrar();
@@ -263,10 +288,15 @@ export default function DirectoPartida({ partidaId, titulo, onCerrar }) {
 
   return (
     <div className="perfil-jugador-modal" onClick={onCerrar}>
-      <div className="perfil-jugador-panel directo-partida-panel" role="dialog" aria-label="Marcador en directo" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="perfil-jugador-panel directo-partida-panel"
+        role="dialog"
+        aria-label={terminada ? "Estadísticas del partido" : "Marcador en directo"}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="admin-partido-panel-header">
           <h4>
-            <span className="directo-punto" aria-hidden="true" /> {titulo || "En directo"}
+            {terminada ? "📊" : <span className="directo-punto" aria-hidden="true" />} {titulo || (terminada ? "Estadísticas" : "En directo")}
           </h4>
           <button type="button" className="admin-link-btn" onClick={onCerrar}>
             Cerrar ✕
