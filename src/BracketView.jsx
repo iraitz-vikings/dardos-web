@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import useResaltadoReciente from "./useResaltadoReciente.js";
-import { esPartidoEnDirecto } from "./DirectoPartida.jsx";
+import { esPartidoEnDirecto, tieneEstadisticas } from "./DirectoPartida.jsx";
 import useTemporizadorPartido from "./useTemporizadorPartido.js";
 
 // Contexto para poder abrir el perfil de un jugador al pulsar su nombre en el
@@ -178,7 +178,10 @@ function Caja({ x, y, partido, busqueda, ultimaAparicion, onClick: onClickAdmin,
   // Vistas públicas: si el partido se está jugando con la herramienta, la
   // caja lleva "EN DIRECTO" y abre el marcador en directo (DirectoPartida.jsx).
   const enDirecto = !onClickAdmin && !!onVerDirecto && esPartidoEnDirecto(partido);
-  const onClick = onClickAdmin || (enDirecto ? onVerDirecto : undefined);
+  // Ya terminado con la herramienta: la caja abre sus estadísticas (misma
+  // ventanita, ver DirectoPartida.jsx).
+  const conEstadisticas = !onClickAdmin && !!onVerDirecto && tieneEstadisticas(partido);
+  const onClick = onClickAdmin || (enDirecto || conEstadisticas ? onVerDirecto : undefined);
   const reciente = useResaltadoReciente(partido.enCurso, partido.actualizadoEn);
   // Temporizador de partidos (ver TorneoClub.temporizadorActivo/Minutos):
   // parpadea en el mismo tono que "en curso" al quedar <=1 min, y en rojo al
@@ -202,6 +205,7 @@ function Caja({ x, y, partido, busqueda, ultimaAparicion, onClick: onClickAdmin,
       >
         <div className="bracket-box-ronda">
           {enDirecto && <span className="directo-etiqueta"><span className="directo-punto" aria-hidden="true" /> EN DIRECTO · </span>}
+          {conEstadisticas && <span title="Ver estadísticas">📊 </span>}
           {bloqueado && "🔒 "}
           {partido.ronda}{partido.maquina ? ` · ${partido.maquina}` : ""}
         </div>
@@ -463,7 +467,8 @@ export default function BracketView({ cuadrante, busqueda, onClickPartido, onVer
             const coincideJ2 = coincide(final.jugador2, busqueda) && esUltimaAparicion(final.jugador2, final, ultimaAparicion);
             const bloqueado = partidosBloqueados?.has(final.id);
             const enDirecto = !onClickPartido && !!onVerDirecto && esPartidoEnDirecto(final);
-            const onClickFinal = onClickPartido || (enDirecto ? onVerDirecto : null);
+            const conEstadisticas = !onClickPartido && !!onVerDirecto && tieneEstadisticas(final);
+            const onClickFinal = onClickPartido || (enDirecto || conEstadisticas ? onVerDirecto : null);
             return (
               <div
                 key={final.id}
@@ -474,6 +479,7 @@ export default function BracketView({ cuadrante, busqueda, onClickPartido, onVer
                 onKeyDown={onClickFinal ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClickFinal(final); } } : undefined}
               >
                 {enDirecto && <span className="directo-etiqueta"><span className="directo-punto" aria-hidden="true" /> EN DIRECTO</span>}
+                {conEstadisticas && <span className="bracket-final-desempate">📊 Ver estadísticas</span>}
                 {i === 1 && <span className="bracket-final-desempate">Partido decisivo</span>}
                 {bloqueado && <span className="bracket-final-desempate">🔒</span>}
                 <span className={final.ganador && final.ganador === final.jugador1 ? "bracket-box-ganador" : ""}>

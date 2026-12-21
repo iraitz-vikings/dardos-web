@@ -1789,6 +1789,8 @@ body:has(.marcador-tablero) .nav { display: none; }
   cursor: pointer;
 }
 .directo-boton:hover { background: #e5322d1a; }
+.directo-boton-estadisticas { color: var(--ember-texto); border-color: var(--ember); }
+.directo-boton-estadisticas:hover { background: #ffffff0d; }
 .directo-partida-panel { max-width: 720px; }
 @media (prefers-reduced-motion: reduce) { .directo-punto { animation: none; } }
 .directo-camara { margin-bottom: .4rem; }
