@@ -121,6 +121,12 @@ export default function Socios() {
   function salir() {
     localStorage.removeItem("socioToken");
     localStorage.removeItem("socioUsuario");
+    // La sesión del marcador de la cuenta del club cuelga de esta: se cierra
+    // con ella (ver cuentaClubLogueada en JuegoHerramienta.jsx).
+    try {
+      sessionStorage.removeItem("herramientaPartidasToken");
+      sessionStorage.removeItem("herramientaPartidasJugador");
+    } catch { /* almacenamiento no disponible */ }
     setUsuario(null);
   }
 

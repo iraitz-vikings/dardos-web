@@ -176,7 +176,7 @@ export function LoginPin({ onEntrar }) {
 
 // --- Paso 2: elegir el partido pendiente -----------------------------------
 
-function SelectorPartidoPendiente({ token, entidadTipo, entidadId, onElegido, onSalir }) {
+function SelectorPartidoPendiente({ token, entidadTipo, entidadId, modoClub, onElegido, onSalir }) {
   const [pendientes, setPendientes] = useState(null);
   const [error, setError] = useState("");
 
@@ -197,10 +197,16 @@ function SelectorPartidoPendiente({ token, entidadTipo, entidadId, onElegido, on
 
   return (
     <div className="admin-form" style={{ maxWidth: 460 }}>
-      <p className="chronicle-status" style={{ margin: 0 }}>Elige el partido que vas a jugar:</p>
+      <p className="chronicle-status" style={{ margin: 0 }}>
+        {modoClub ? "Elige el partido que se va a jugar:" : "Elige el partido que vas a jugar:"}
+      </p>
       {error && <p className="admin-msg admin-msg-error">{error}</p>}
       {pendientes && pendientes.length === 0 && (
-        <p className="chronicle-status">No tienes ningún partido pendiente aquí con la herramienta activada.</p>
+        <p className="chronicle-status">
+          {modoClub
+            ? "No hay ningún partido pendiente aquí con la herramienta activada."
+            : "No tienes ningún partido pendiente aquí con la herramienta activada."}
+        </p>
       )}
       {pendientes && pendientes.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: ".5rem" }}>
@@ -209,6 +215,8 @@ function SelectorPartidoPendiente({ token, entidadTipo, entidadId, onElegido, on
               {p.etiquetaPropia} vs {p.etiquetaRival}
               <br />
               <small>
+                {modoClub && p.tipo !== "amistosa" && !entidadId && `${p.entidadNombre} · `}
+                {modoClub && p.cuadranteNombre && `${p.cuadranteNombre} · `}
                 {p.tipo === "amistosa"
                   ? "Amistoso"
                   : p.tipo === "jornada"
@@ -255,7 +263,7 @@ function SelectorJuegoAmbos({ onElegido, onSalir }) {
 //
 // En torneo/liga (pedido de Iraitz, 2026-10-30) además se puede empezar con
 // los dos lados en este mismo dispositivo, como se jugaba antes.
-function SalaEspera({ partida, token, miJugadorId, camarasRival, miRevisada, onActualizada, onJugarAqui }) {
+function SalaEspera({ partida, token, miJugadorId, modoClub, camarasRival, miRevisada, onActualizada, onJugarAqui }) {
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
   const listos = partida.listosInicio || [];
@@ -297,7 +305,7 @@ function SalaEspera({ partida, token, miJugadorId, camarasRival, miRevisada, onA
       <p className="chronicle-status" style={{ margin: 0 }}>
         {lados.map((l) => l.etiqueta).join(" vs ")} · al mejor de {partida.alMejorDe}
       </p>
-      {miRevisada ? (
+      {modoClub ? null : miRevisada ? (
         camarasRival
       ) : (
         <p className="chronicle-status">
@@ -336,6 +344,12 @@ function SalaEspera({ partida, token, miJugadorId, camarasRival, miRevisada, onA
       </div>
 
       {error && <p className="admin-msg admin-msg-error">{error}</p>}
+      {modoClub && (
+        <button type="button" disabled={enviando} onClick={() => enviar("listo", { local: true }, "No se ha podido empezar el partido.")}>
+          ▶ Empezar partido en esta tablet
+        </button>
+      )}
+      {!modoClub && <>
       <button type="button" disabled={enviando} onClick={() => enviar("listo", { listo: !yoListo }, "No se ha podido marcar tu Inicio.")}>
         {yoListo ? "Cancelar (aún no estoy listo)" : "▶ Inicio (cada uno en su dispositivo)"}
       </button>
@@ -354,6 +368,7 @@ function SalaEspera({ partida, token, miJugadorId, camarasRival, miRevisada, onA
           </button>
         </>
       )}
+      </>}
     </div>
   );
 }
@@ -371,7 +386,7 @@ function marcarDispositivoLocal(partidaId) {
   try { localStorage.setItem(CLAVE_LOCAL + partidaId, "1"); } catch { /* almacenamiento no disponible */ }
 }
 
-function PartidaCompleta({ partida, token, miJugadorId, onSalir }) {
+function PartidaCompleta({ partida, token, miJugadorId, modoClub, onSalir }) {
   const { t } = useLang();
   const [partidaActual, setPartidaActual] = useState(partida);
   const [rivales, setRivales] = useState({});
@@ -421,7 +436,7 @@ function PartidaCompleta({ partida, token, miJugadorId, onSalir }) {
             .join(" — ")}
         </p>
         <p className="chronicle-status">El resultado ya se ha aplicado al partido.</p>
-        <button type="button" onClick={onSalir}>Volver a mis partidos</button>
+        <button type="button" onClick={onSalir}>{modoClub ? "Volver a los partidos" : "Volver a mis partidos"}</button>
       </div>
     );
   }
@@ -462,7 +477,8 @@ function PartidaCompleta({ partida, token, miJugadorId, onSalir }) {
   // Streams de las cámaras del rival (los guarda aquí, fuera del marcador, para
   // que sobrevivan al remontaje de cada leg) y se pintan en el hueco del
   // teclado cuando le toca tirar al rival.
-  const camaras = <CamarasPartida partidaId={partidaActual.id} token={token} miJugadorId={miJugadorId} onRivalEstado={alCambiarRival} onMiRevisada={setMiRevisada} rivalIds={enSala || esRemota ? idsRivales : []} nombresPorId={nombresPorId} />;
+  // La cuenta del club no es un jugador: sin cámaras (todos juegan delante de la tablet).
+  const camaras = modoClub ? null : <CamarasPartida partidaId={partidaActual.id} token={token} miJugadorId={miJugadorId} onRivalEstado={alCambiarRival} onMiRevisada={setMiRevisada} rivalIds={enSala || esRemota ? idsRivales : []} nombresPorId={nombresPorId} />;
   const camarasRival = <CamarasRival rivales={rivales} nombresPorId={nombresPorId} />;
 
   if (enSala) {
@@ -473,6 +489,7 @@ function PartidaCompleta({ partida, token, miJugadorId, onSalir }) {
           partida={partidaActual}
           token={token}
           miJugadorId={miJugadorId}
+          modoClub={modoClub}
           camarasRival={camarasRival}
           miRevisada={miRevisada}
           onActualizada={setPartidaActual}
@@ -516,6 +533,19 @@ function PartidaCompleta({ partida, token, miJugadorId, onSalir }) {
 export const CLAVE_TOKEN = "herramientaPartidasToken";
 export const CLAVE_JUGADOR = "herramientaPartidasJugador";
 
+// Cuenta del club (rol "club", la tablet del local) con sesión abierta en la
+// zona de miembros: en ese caso el marcador no pide PIN a nadie, entra solo
+// como "Cuenta del club" y deja elegir cualquier partido pendiente (ver
+// POST /api/partidas-herramienta/club-sesion en el backend).
+export function cuentaClubLogueada() {
+  try {
+    const usuario = JSON.parse(localStorage.getItem("socioUsuario") || "null");
+    return usuario?.rol === "club" && localStorage.getItem("socioToken") ? localStorage.getItem("socioToken") : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function AccesoHerramienta({ activa, entidadTipo, entidadId, entidadNombre, autoAbrir, partidaIdDirecta }) {
   const [mostrar, setMostrar] = useState(!!autoAbrir || !!partidaIdDirecta);
   const [token, setToken] = useState(() => {
@@ -527,6 +557,18 @@ export default function AccesoHerramienta({ activa, entidadTipo, entidadId, enti
   const [pendienteElegido, setPendienteElegido] = useState(null);
   const [partida, setPartida] = useState(null);
   const [errorIniciar, setErrorIniciar] = useState("");
+  const modoClub = !!jugador?.club;
+
+  // Tablet del club: si no hay sesión de marcador (o la que hay es de un
+  // jugador con PIN), se abre la del club sola.
+  const tokenSocioClub = cuentaClubLogueada();
+  useEffect(() => {
+    if (!tokenSocioClub || (token && modoClub)) return;
+    apiFetch("/api/partidas-herramienta/club-sesion", { token: tokenSocioClub, method: "POST" })
+      .then(alEntrar)
+      .catch(() => { /* sin sesión de club: se queda el acceso por PIN de siempre */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tokenSocioClub, token, modoClub]);
 
   function salirDeSesion() {
     try {
@@ -620,13 +662,16 @@ export default function AccesoHerramienta({ activa, entidadTipo, entidadId, enti
     <div className="marcador-herramienta-publica" style={{ marginTop: "1.5rem", border: "1px solid var(--line)", padding: "1rem" }}>
       <h3 style={{ marginTop: 0 }}>{CLUB.nombreMarcador} — {entidadNombre}</h3>
 
-      {!token && <LoginPin onEntrar={alEntrar} />}
+      {!token && tokenSocioClub && <p className="chronicle-status">Abriendo la sesión del club…</p>}
+      {!token && !tokenSocioClub && <LoginPin onEntrar={alEntrar} />}
 
       {token && !partida && (
         <>
           <p className="chronicle-status">
             Sesión: <strong>{jugador?.nombre}</strong>{" "}
-            <button type="button" className="admin-link-btn" onClick={salirDeSesion}>(cambiar de jugador)</button>
+            {!modoClub && (
+              <button type="button" className="admin-link-btn" onClick={salirDeSesion}>(cambiar de jugador)</button>
+            )}
           </p>
           {errorIniciar && <p className="admin-msg admin-msg-error">{errorIniciar}</p>}
           {!pendienteElegido && (
@@ -634,6 +679,7 @@ export default function AccesoHerramienta({ activa, entidadTipo, entidadId, enti
               token={token}
               entidadTipo={entidadTipo}
               entidadId={entidadId}
+              modoClub={modoClub}
               onElegido={(p) => {
                 if (p.tipo === "amistosa") {
                   abrirAmistoso(p);
@@ -660,6 +706,7 @@ export default function AccesoHerramienta({ activa, entidadTipo, entidadId, enti
           partida={partida}
           token={token}
           miJugadorId={jugador?.id}
+          modoClub={modoClub}
           onSalir={() => {
             setPartida(null);
             setPendienteElegido(null);
