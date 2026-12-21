@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLang } from "./i18n.jsx";
 import MarcadorPartida from "./MarcadorPartida.jsx";
+import EstadisticasPartida from "./EstadisticasPartida.jsx";
 import VentanaJuego from "./VentanaJuego.jsx";
 import { construirUnidades } from "./dardosLogica.js";
 
@@ -273,11 +274,12 @@ function PartidaLibre({ juego, configBase, reglas, onNuevaPartida }) {
     const ganador = partida.lados[partida.legsGanadosLados.findIndex((n) => n >= legsParaGanar)];
     return (
       <VentanaJuego>
-        <div className="admin-form" style={{ maxWidth: 460 }}>
+        <div className="admin-form" style={{ maxWidth: 640 }}>
           <p className="admin-msg admin-msg-ok" style={{ fontSize: "1rem" }}>
             {t("marcador.ganaPartido").replace("{etiqueta}", ganador.etiqueta).replace("{resultado}", partida.legsGanadosLados.join(" - "))}
           </p>
-          <button type="button" onClick={onNuevaPartida}>{t("marcador.nuevaPartida")}</button>
+          <EstadisticasPartida partida={partida} />
+          <button type="button" style={{ marginTop: "1rem" }} onClick={onNuevaPartida}>{t("marcador.nuevaPartida")}</button>
         </div>
       </VentanaJuego>
     );

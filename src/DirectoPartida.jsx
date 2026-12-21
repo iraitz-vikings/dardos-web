@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CabeceraPartida, CuadroJugador, fmtProm } from "./CuadroJugador.jsx";
 import { apiFetch } from "./apiHerramienta.js";
+import EstadisticasPartida from "./EstadisticasPartida.jsx";
 import { ConexionRival, VideoStream } from "./CamarasPartida.jsx";
 import { construirUnidadesPartida, ladoDeUnidad, ladosDe, legsGanadosDe } from "./ladosPartida.js";
 import {
@@ -282,6 +283,7 @@ export default function DirectoPartida({ partidaId, titulo, onCerrar }) {
               .join(" – ")}
           </p>
         )}
+        {partida && partida.finalizada && <EstadisticasPartida partida={partida} />}
         {partida && !partida.finalizada && partida.camarasActivas && !verCamara && (
           <button type="button" className="directo-boton" style={{ margin: "0 0 .8rem" }} onClick={() => setVerCamara(true)}>
             🎥 Ver cámara

@@ -3,6 +3,7 @@ import CamarasPartida, { CamarasRival } from "./CamarasPartida.jsx";
 import MarcadorPartida, { esPartidaRemota, ladosListos } from "./MarcadorPartida.jsx";
 import { apiFetch } from "./apiHerramienta.js";
 import VentanaJuego from "./VentanaJuego.jsx";
+import EstadisticasPartida from "./EstadisticasPartida.jsx";
 import { CLUB } from "./club.js";
 import { anfitrionesDe, ladoIdxDe, ladosDe, ladosDelDispositivo, legsGanadosDe, listosEfectivosDe, ordenTiroDe } from "./ladosPartida.js";
 import { useLang } from "./i18n.jsx";
@@ -591,15 +592,18 @@ function PartidaCompleta({ partida, token, miJugadorId, modoClub, onSalir }) {
 
   if (partidaActual.finalizada) {
     return (
-      <div className="admin-form" style={{ maxWidth: 460 }}>
+      <div className="admin-form" style={{ maxWidth: 640 }}>
         <p className="admin-msg admin-msg-ok" style={{ fontSize: "1rem" }}>
           🏆 Partido terminado:{" "}
           {ladosDe(partidaActual)
             .map((l, i) => `${l.etiqueta} ${legsGanadosDe(partidaActual)[i]}`)
             .join(" — ")}
         </p>
-        <p className="chronicle-status">El resultado ya se ha aplicado al partido.</p>
-        <button type="button" onClick={onSalir}>{modoClub ? "Volver a los partidos" : "Volver a mis partidos"}</button>
+        <p className="chronicle-status">
+          {partidaActual.amistosa ? "Cuenta para las estadísticas de cada jugador." : "El resultado ya se ha aplicado al partido."}
+        </p>
+        <EstadisticasPartida partida={partidaActual} />
+        <button type="button" style={{ marginTop: "1rem" }} onClick={onSalir}>{modoClub ? "Volver a los partidos" : "Volver a mis partidos"}</button>
       </div>
     );
   }

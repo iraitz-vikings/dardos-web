@@ -391,8 +391,17 @@ function MarcadorPartida501({ partida, token, miJugadorId, esRemota, onLegTermin
   function registrarVisita(jugadorId, dardos, puntos, esCheckout, dardosAlDoble) {
     setEstadisticas((prev) => {
       const actual = prev[jugadorId] || { dardos: 0, puntos: 0, visitas100: 0, visitas140: 0, visitas180: 0, intentosCierre: 0, cierresConvertidos: 0 };
+      // visitas, mejorVisita y puntos9/dardos9 (las 3 primeras visitas del
+      // leg, para la media de los primeros 9 dardos) se añadieron el
+      // 2026-12-21 para la pantalla de estadísticas al terminar el partido
+      // (EstadisticasPartida.jsx): legs guardados antes no los llevan.
+      const visitasPrevias = actual.visitas || 0;
       const actualizado = {
         ...actual,
+        visitas: visitasPrevias + 1,
+        mejorVisita: Math.max(actual.mejorVisita || 0, puntos),
+        puntos9: (actual.puntos9 || 0) + (visitasPrevias < 3 ? puntos : 0),
+        dardos9: (actual.dardos9 || 0) + (visitasPrevias < 3 ? dardos : 0),
         dardos: actual.dardos + dardos,
         puntos: actual.puntos + puntos,
         visitas100: actual.visitas100 + (puntos >= 100 && puntos < 140 ? 1 : 0),
