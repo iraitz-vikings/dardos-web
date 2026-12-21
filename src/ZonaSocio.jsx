@@ -15,6 +15,41 @@ import CalendarioSocio from "./CalendarioSocio.jsx";
 import VikingsCounter from "./VikingsCounter.jsx";
 import VikingsTV from "./VikingsTV.jsx";
 import AccesoHerramienta from "./JuegoHerramienta.jsx";
+import RetarAmistoso from "./RetarAmistoso.jsx";
+
+// "Jugar partidos" de la cuenta del club (tablet del local): los partidos
+// pendientes de torneos/ligas/amistosos, o crear un amistoso local que se
+// abre al momento para jugarlo aquí.
+function JugarPartidosClub() {
+  const { t } = useLang();
+  const [vista, setVista] = useState("pendientes");
+  const [abrirId, setAbrirId] = useState(null);
+  return (
+    <div>
+      <nav className="admin-tabs" style={{ marginBottom: ".6rem" }}>
+        <button
+          type="button"
+          className={`admin-tab ${vista === "pendientes" ? "admin-tab-active" : ""}`}
+          onClick={() => { setAbrirId(null); setVista("pendientes"); }}
+        >
+          Partidos pendientes
+        </button>
+        <button
+          type="button"
+          className={`admin-tab ${vista === "amistoso" ? "admin-tab-active" : ""}`}
+          onClick={() => setVista("amistoso")}
+        >
+          Nuevo amistoso
+        </button>
+      </nav>
+      {vista === "amistoso" ? (
+        <RetarAmistoso onCreado={(p) => { setAbrirId(p.id); setVista("pendientes"); }} />
+      ) : (
+        <AccesoHerramienta key={abrirId || "lista"} activa autoAbrir partidaIdDirecta={abrirId || undefined} entidadNombre={t("zona.marcador")} />
+      )}
+    </div>
+  );
+}
 
 // Cuenta del club (rol "club", la tablet del local): no es un jugador, así
 // que sin "Mi perfil" ni "Mi historial"; a cambio, "Jugar partidos" (el
@@ -134,7 +169,7 @@ export default function ZonaSocio({ usuario, salir }) {
       </div>
 
       <AvisoEstadoPush estado={estadoPush} onActivado={() => setEstadoPush((e) => ({ ...e, activo: true }))} />
-      {seccion === "marcador" && <AccesoHerramienta activa autoAbrir entidadNombre={t("zona.marcador")} />}
+      {seccion === "marcador" && <JugarPartidosClub />}
       {seccion === "perfil" && <SocioPerfil usuario={usuario} />}
       {seccion === "historial" && <HistorialTorneos />}
       {seccion === "historico-privado" && <HistoricoPrivado />}
