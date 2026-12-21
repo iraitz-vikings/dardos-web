@@ -5,6 +5,9 @@ import TecladoPuntuacion from "./TecladoPuntuacion.jsx";
 import PreguntaDoble from "./PreguntaDoble.jsx";
 import { CabeceraPartida, CuadroJugador, fmtProm, fmtPct } from "./CuadroJugador.jsx";
 import useModoEntrada from "./useModoEntrada.js";
+import useEstadoRecordado from "./useEstadoRecordado.js";
+import ControlesVoz from "./ControlesVoz.jsx";
+import { interpretarComando, interpretarDardos, interpretarTotal, useDictado, useLocutor } from "./vozMarcador.js";
 import { apiFetch } from "./apiHerramienta.js";
 import { useLang } from "./i18n.jsx";
 import { construirUnidadesPartida, ladoDeUnidad, ladosDe, ladosDelDispositivo, legsGanadosDe, listosEfectivosDe } from "./ladosPartida.js";
@@ -252,6 +255,76 @@ function EsperaRival({ tirador, tiradasRival, camarasRival }) {
 
 // --- Marcador 501 -----------------------------------------------------------
 
+// Voz del marcador (locutor y dictado, ver vozMarcador.js), común a 501 y
+// Cricket. Cada marcador dice qué cantar al empezar un turno (`textoTurno`)
+// y qué hacer con cada frase dictada (`onFrase`, que puede encolar dardos
+// con `encolar`). Los dardos dictados se meten de uno en uno, un render
+// cada uno, para que `tirar` vea siempre el estado del dardo anterior (si
+// se llamara tres veces seguidas, las tres usarían el mismo estado viejo).
+function useVozPartida({ unidades, turnoIdx, ganadorIdx, esMiTurno, fase, puedeTirar, tirar, textoTurno, onFrase }) {
+  const { t, lang } = useLang();
+  const locutor = useLocutor(lang);
+  const [dictadoActivo, setDictadoActivo] = useEstadoRecordado("marcador.dictado", false);
+  const [ultimaFrase, setUltimaFrase] = useState("");
+  const [avisoDictado, setAvisoDictado] = useState("");
+  const [cola, setCola] = useState([]);
+  const mostrarDictado = esMiTurno && fase === "jugando" && ganadorIdx === null;
+
+  const dictado = useDictado({
+    lang,
+    activo: dictadoActivo && mostrarDictado,
+    onFrase: (frase) => {
+      setUltimaFrase(frase);
+      setAvisoDictado("");
+      onFrase(frase, {
+        encolar: (dardos) => setCola((c) => [...c, ...dardos]),
+        avisar: setAvisoDictado,
+      });
+    },
+  });
+
+  // A quién le toca (al empezar el leg, al pasar el turno, al deshacer…).
+  useEffect(() => {
+    if (ganadorIdx !== null || !unidades[turnoIdx]) return;
+    locutor.decir(textoTurno(unidades[turnoIdx]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnoIdx, ganadorIdx]);
+
+  useEffect(() => {
+    if (ganadorIdx === null) return;
+    locutor.decir(t("voz.gameShot").replace("{nombre}", unidades[ganadorIdx]?.etiqueta || ""));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ganadorIdx]);
+
+  useEffect(() => {
+    if (cola.length === 0) return;
+    if (!puedeTirar) {
+      setCola([]);
+      return;
+    }
+    const [primero, ...resto] = cola;
+    setCola(resto);
+    tirar(primero);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cola]);
+
+  return { locutor, dictado, dictadoActivo, setDictadoActivo, ultimaFrase, avisoDictado, mostrarDictado };
+}
+
+function BarraVoz({ voz }) {
+  return (
+    <ControlesVoz
+      locutor={voz.locutor}
+      dictado={voz.dictado}
+      dictadoActivo={voz.dictadoActivo}
+      onCambiarDictado={voz.setDictadoActivo}
+      mostrarDictado={voz.mostrarDictado}
+      ultimaFrase={voz.ultimaFrase}
+      avisoDictado={voz.avisoDictado}
+    />
+  );
+}
+
 function nuevaLeg501(partida, numeroLeg) {
   const base = construirUnidadesPartida(partida).map((u) => ({ ...u, restante: 501, abierto: partida.apertura === "simple" }));
   return { unidades: base, turnoIdx: (numeroLeg - 1) % base.length };
@@ -311,6 +384,9 @@ function MarcadorPartida501({ partida, token, miJugadorId, esRemota, onLegTermin
   // % de cierre real (ver CuadroJugador). Mientras haya una pregunta
   // pendiente el teclado de entrada se deshabilita.
   const [preguntaDoble, setPreguntaDoble] = useState(null);
+  // La voz se crea más abajo (necesita esMiTurno), pero tirar() ya la usa
+  // para cantar la visita: se llega a ella por esta referencia.
+  const vozRef = useRef(null);
 
   function registrarVisita(jugadorId, dardos, puntos, esCheckout, dardosAlDoble) {
     setEstadisticas((prev) => {
@@ -450,6 +526,7 @@ function MarcadorPartida501({ partida, token, miJugadorId, esRemota, onLegTermin
       return;
     }
     if (bust) {
+      vozRef.current?.locutor.decir(t("voz.bust"));
       if (intentoPosible) {
         setPreguntaDoble({ jugadorId, turnoIdx, puntosVisita: 0, dardosCount: nuevasTiradas.length, gana: false, origen: "dardos" });
       } else {
@@ -459,6 +536,7 @@ function MarcadorPartida501({ partida, token, miJugadorId, esRemota, onLegTermin
     }
     if (nuevasTiradas.length >= 3) {
       const puntosVisita = nuevasTiradas.reduce((s, tv) => s + tv.resultado.valor, 0);
+      vozRef.current?.locutor.decir(puntosVisita ? String(puntosVisita) : t("voz.sinPuntos"));
       if (intentoPosible) {
         setPreguntaDoble({ jugadorId, turnoIdx, puntosVisita, dardosCount: 3, gana: false, origen: "dardos" });
       } else {
@@ -516,6 +594,8 @@ function MarcadorPartida501({ partida, token, miJugadorId, esRemota, onLegTermin
     const jugadorId = idJugadorTirador(partida, unidad);
     const intentoPosible = unidad.abierto && !!buscarCierre(restanteInicioVisita, 3, partida.cierre);
     const puntosVisita = bust ? 0 : valorTotal;
+    if (bust) vozRef.current?.locutor.decir(t("voz.bust"));
+    else if (!gana && !necesitaConfirmarCierre) vozRef.current?.locutor.decir(valorTotal ? String(valorTotal) : t("voz.sinPuntos"));
 
     // En este modo cada envío ya es la visita entera (a diferencia de
     // diana/números, donde una visita puede quedar a medias antes de los 3
@@ -610,6 +690,44 @@ function MarcadorPartida501({ partida, token, miJugadorId, esRemota, onLegTermin
   const esMiTurno = !esRemota || misLados.includes(ladoDeUnidad(unidades[turnoIdx], turnoIdx));
   const [tiradasRival, setTiradasRival] = useState([]);
 
+  const voz = useVozPartida({
+    unidades,
+    turnoIdx,
+    ganadorIdx,
+    esMiTurno,
+    fase,
+    puedeTirar: ganadorIdx === null && !finVisita && !preguntaDoble && esMiTurno && modoEntrada !== "total",
+    tirar,
+    textoTurno: (u) =>
+      u.abierto && buscarCierre(u.restante, 3, partida.cierre)
+        ? t("voz.teQuedan").replace("{nombre}", tiradorActual(u)).replace("{n}", u.restante)
+        : tiradorActual(u),
+    onFrase: (frase, { encolar, avisar }) => {
+      const comando = interpretarComando(frase);
+      if (comando === "deshacer") return deshacer();
+      if (preguntaDoble) {
+        const n = interpretarTotal(frase);
+        if (n !== null && n >= 0 && n <= 3) responderDardosDoble(n);
+        else avisar(t("voz.respondeDoble"));
+        return;
+      }
+      if (comando === "siguiente") {
+        if (modoEntrada !== "total" || finVisita) finalizarVisita(unidades, turnoIdx);
+        return;
+      }
+      if (modoEntrada === "total") {
+        const total = interpretarTotal(frase);
+        if (total === null) avisar(t("voz.noEntendido").replace("{frase}", frase));
+        else tirarVisitaTotal(total);
+        return;
+      }
+      const dardos = interpretarDardos(frase);
+      if (dardos.length === 0) avisar(t("voz.noEntendido").replace("{frase}", frase));
+      else encolar(dardos);
+    },
+  });
+  vozRef.current = voz;
+
   useEnvioVisita({
     partida,
     token,
@@ -668,6 +786,7 @@ function MarcadorPartida501({ partida, token, miJugadorId, esRemota, onLegTermin
   return (
     <div>
       <CabeceraPartida alMejorDe={partida.alMejorDe} numeroLeg={partida.legs.length + 1} />
+      <BarraVoz voz={voz} />
       <div className="marcador-tablero">
         <div className="marcador-tablero-jugadores">
           <div className="marcador-jugadores">
@@ -819,6 +938,7 @@ function MarcadorPartidaCricket({ partida, token, miJugadorId, esRemota, onLegTe
   const [fase, setFase] = useState("jugando");
   const [errorEnvio, setErrorEnvio] = useState("");
   const [intentoEnvio, setIntentoEnvio] = useState(0);
+  const vozRef = useRef(null);
 
   const puntos = useMemo(
     () => (partida.modoCricket === "cutthroat" ? calcularPuntosCricketCutThroat(unidades) : calcularPuntosCricket(unidades)),
@@ -872,6 +992,7 @@ function MarcadorPartidaCricket({ partida, token, miJugadorId, esRemota, onLegTe
     }
 
     if (nuevasTiradas.length >= 3) {
+      vozRef.current?.locutor.decir(marcasVisita ? t("voz.marcas").replace("{n}", marcasVisita) : t("voz.sinMarcas"));
       registrarVisita(jugadorId, marcasVisita);
       setUltimaVisitaLado((prev) => prev.map((v, i) => (i === turnoIdx ? marcasVisita : v)));
       setFinVisita(true);
@@ -909,6 +1030,26 @@ function MarcadorPartidaCricket({ partida, token, miJugadorId, esRemota, onLegTe
   const misLados = ladosDelDispositivo(partida, miJugadorId);
   const esMiTurno = !esRemota || misLados.includes(ladoDeUnidad(unidades[turnoIdx], turnoIdx));
   const [tiradasRival, setTiradasRival] = useState([]);
+
+  const voz = useVozPartida({
+    unidades,
+    turnoIdx,
+    ganadorIdx,
+    esMiTurno,
+    fase,
+    puedeTirar: ganadorIdx === null && !finVisita && esMiTurno,
+    tirar,
+    textoTurno: (u) => tiradorActual(u),
+    onFrase: (frase, { encolar, avisar }) => {
+      const comando = interpretarComando(frase);
+      if (comando === "deshacer") return deshacer();
+      if (comando === "siguiente") return finalizarVisita(unidades, turnoIdx);
+      const dardos = interpretarDardos(frase);
+      if (dardos.length === 0) avisar(t("voz.noEntendido").replace("{frase}", frase));
+      else encolar(dardos);
+    },
+  });
+  vozRef.current = voz;
 
   useEnvioVisita({
     partida,
@@ -958,6 +1099,7 @@ function MarcadorPartidaCricket({ partida, token, miJugadorId, esRemota, onLegTe
   return (
     <div>
       <CabeceraPartida alMejorDe={partida.alMejorDe} numeroLeg={partida.legs.length + 1} />
+      <BarraVoz voz={voz} />
       <div className="marcador-tablero">
         <div className="marcador-tablero-jugadores">
           <div className="marcador-jugadores">
