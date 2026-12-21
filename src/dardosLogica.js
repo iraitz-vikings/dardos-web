@@ -313,11 +313,29 @@ export function promedio3Dardos(puntos, dardos) {
 // jugando ahora. Entradas undefined (el jugador no llegó a tirar en ese
 // leg, p.ej. parejas con marcador individual) se ignoran sin más.
 export function sumarEstadisticas501(...entradas) {
-  const total = { dardos: 0, puntos: 0, intentosCierre: 0, cierresConvertidos: 0, checkoutMax: null };
+  const total = {
+    dardos: 0,
+    puntos: 0,
+    intentosCierre: 0,
+    cierresConvertidos: 0,
+    checkoutMax: null,
+    visitas100: 0,
+    visitas140: 0,
+    visitas180: 0,
+    mejorVisita: null,
+    puntos9: 0,
+    dardos9: 0,
+  };
   for (const e of entradas) {
     if (!e) continue;
     total.dardos += e.dardos || 0;
     total.puntos += e.puntos || 0;
+    total.visitas100 += e.visitas100 || 0;
+    total.visitas140 += e.visitas140 || 0;
+    total.visitas180 += e.visitas180 || 0;
+    total.puntos9 += e.puntos9 || 0;
+    total.dardos9 += e.dardos9 || 0;
+    if (e.mejorVisita != null) total.mejorVisita = total.mejorVisita == null ? e.mejorVisita : Math.max(total.mejorVisita, e.mejorVisita);
     total.intentosCierre += e.intentosCierre || 0;
     total.cierresConvertidos += e.cierresConvertidos || 0;
     if (e.checkout != null) total.checkoutMax = total.checkoutMax == null ? e.checkout : Math.max(total.checkoutMax, e.checkout);

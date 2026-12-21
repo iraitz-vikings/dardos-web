@@ -2077,3 +2077,33 @@ html.ventana-juego-abierta body {
 }
 .ventana-juego-pantalla-completa:hover,
 .ventana-juego-pantalla-completa:focus-visible { opacity: 1; border-color: var(--ember); color: var(--ember); }
+
+/* Estadísticas del partido al terminar (EstadisticasPartida.jsx): total del
+   partido y detalle leg a leg, en tablas con scroll horizontal si hay
+   muchos lados para el ancho del móvil. */
+.estadisticas-partida { margin-top: 1rem; }
+.estadisticas-partida-titulo { margin: 0 0 .2rem; }
+.estadisticas-partida-pestanas { flex-wrap: wrap; }
+.estadisticas-partida-subtitulo {
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--steel);
+  margin: 1rem 0 .3rem;
+}
+.estadisticas-partida-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.estadisticas-partida-tabla { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.estadisticas-partida-tabla th,
+.estadisticas-partida-tabla td {
+  padding: .35rem .5rem;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  white-space: nowrap;
+}
+.estadisticas-partida-tabla tbody th { text-align: left; font-weight: normal; color: var(--bone-dim); }
+.estadisticas-partida-tabla thead th { color: var(--bone); font-family: 'Cinzel', serif; }
+.estadisticas-partida-tabla td { color: var(--bone); }
+.estadisticas-partida-ganador { color: var(--ember-texto) !important; }
+.estadisticas-partida-fila-leg { cursor: pointer; }
+.estadisticas-partida-fila-leg:hover td,
+.estadisticas-partida-fila-leg:hover th { background: #ffffff0d; }
