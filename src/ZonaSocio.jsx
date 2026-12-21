@@ -14,13 +14,22 @@ import Competiciones from "./Competiciones.jsx";
 import CalendarioSocio from "./CalendarioSocio.jsx";
 import VikingsCounter from "./VikingsCounter.jsx";
 import VikingsTV from "./VikingsTV.jsx";
+import AccesoHerramienta from "./JuegoHerramienta.jsx";
 
-function useSecciones() {
+// Cuenta del club (rol "club", la tablet del local): no es un jugador, así
+// que sin "Mi perfil" ni "Mi historial"; a cambio, "Jugar partidos" (el
+// marcador de cualquier partido pendiente, sin PIN), que es lo primero que ve.
+function useSecciones(esCuentaClub) {
   const { t } = useLang();
   return [
+    ...(esCuentaClub ? [{ id: "marcador", etiqueta: t("zona.marcador"), lista: true }] : []),
     { id: "tablon", etiqueta: t("zona.tablon"), lista: true },
-    { id: "perfil", etiqueta: t("zona.perfil"), lista: true },
-    { id: "historial", etiqueta: t("zona.historial"), lista: true },
+    ...(esCuentaClub
+      ? []
+      : [
+          { id: "perfil", etiqueta: t("zona.perfil"), lista: true },
+          { id: "historial", etiqueta: t("zona.historial"), lista: true },
+        ]),
     { id: "historico-privado", etiqueta: t("zona.historicoPrivado"), lista: true },
     { id: "competiciones", etiqueta: t("zona.competiciones"), lista: true },
     { id: "calendario", etiqueta: t("zona.calendario"), lista: true },
@@ -35,8 +44,10 @@ function useSecciones() {
 
 export default function ZonaSocio({ usuario, salir }) {
   const { t } = useLang();
-  const SECCIONES = useSecciones();
-  const [seccionGuardada, setSeccion] = useEstadoRecordado("zonaSocio.seccion", "tablon");
+  const esCuentaClub = usuario?.rol === "club";
+  const SECCIONES = useSecciones(esCuentaClub);
+  const seccionInicial = esCuentaClub ? "marcador" : "tablon";
+  const [seccionGuardada, setSeccion] = useEstadoRecordado("zonaSocio.seccion", seccionInicial);
   // Enlace directo a una sección (?seccion=tv), p. ej. desde el aviso push de
   // "empieza un directo" de VikingsTV: se abre esa sección y se limpia la URL.
   useEffect(() => {
@@ -49,14 +60,14 @@ export default function ZonaSocio({ usuario, salir }) {
     window.history.replaceState(null, "", window.location.pathname + (resto ? `?${resto}` : "") + window.location.hash);
   }, []);
   // Al recargar se vuelve a la sección en la que se estaba (si sigue existiendo).
-  const seccion = SECCIONES.some((s) => s.id === seccionGuardada && s.lista) ? seccionGuardada : "tablon";
+  const seccion = SECCIONES.some((s) => s.id === seccionGuardada && s.lista) ? seccionGuardada : seccionInicial;
   const [menuAbierto, setMenuAbierto] = useState(false);
   const actual = SECCIONES.find((s) => s.id === seccion);
   // Algunas secciones aprovechan más espacio en tablet/PC (galerías, tablas
   // de equipos/jugadores, calendario y competiciones); el resto es sobre
   // todo texto/formularios y se queda en el ancho estrecho de siempre, más
   // legible.
-  const SECCIONES_ANCHAS = ["tv", "galeria-privada", "jugadores", "equipos", "calendario", "competiciones"];
+  const SECCIONES_ANCHAS = ["tv", "galeria-privada", "jugadores", "equipos", "calendario", "competiciones", "marcador"];
   const ancho = SECCIONES_ANCHAS.includes(seccion) ? 1100 : 640;
 
   function elegirSeccion(s) {
@@ -79,7 +90,10 @@ export default function ZonaSocio({ usuario, salir }) {
   // notificaciones están bloqueadas o sin activar, se avisa aquí mismo.
   const [estadoPush, setEstadoPush] = useState(null);
   useEffect(() => {
+    // La tablet del club no recibe avisos de partidos: ni se suscribe ni se avisa.
+    if (esCuentaClub) return;
     sincronizarSuscripcionPush().then(setEstadoPush).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -120,6 +134,7 @@ export default function ZonaSocio({ usuario, salir }) {
       </div>
 
       <AvisoEstadoPush estado={estadoPush} onActivado={() => setEstadoPush((e) => ({ ...e, activo: true }))} />
+      {seccion === "marcador" && <AccesoHerramienta activa autoAbrir entidadNombre={t("zona.marcador")} />}
       {seccion === "perfil" && <SocioPerfil usuario={usuario} />}
       {seccion === "historial" && <HistorialTorneos />}
       {seccion === "historico-privado" && <HistoricoPrivado />}

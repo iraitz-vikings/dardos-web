@@ -65,6 +65,7 @@ const dic = {
     "zona.trofeos": "Sala de trofeos",
     "zona.equipos": "Equipos del club",
     "zona.jugadores": "Jugadores del club",
+    "zona.marcador": "Jugar partidos",
     "zona.proximamente": "Próximamente",
 
     "tablon.publicarAnuncio": "Publicar anuncio",
@@ -564,6 +565,7 @@ const dic = {
     "zona.trofeos": "Trofeoen aretoa",
     "zona.equipos": "Klubaren taldeak",
     "zona.jugadores": "Klubaren jokalariak",
+    "zona.marcador": "Partidak jokatu",
     "zona.proximamente": "Laster",
 
     "tablon.publicarAnuncio": "Iragarkia argitaratu",

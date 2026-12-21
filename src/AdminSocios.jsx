@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { API_URL } from "./config.js";
 
-const ROLES = ["jugador", "capitan", "admin"];
+// "club": cuenta compartida para la tablet del local (zona de miembros +
+// marcador de cualquier partido sin PIN). No lleva ficha de jugador.
+const ROLES = ["jugador", "capitan", "admin", "club"];
 
 // Para sugerir la ficha de amigo de alguien que se da de alta: sin
 // mayúsculas ni tildes ("Íñigo" = "iñigo" = "inigo").
@@ -213,7 +215,7 @@ export default function AdminSocios({ token, salir }) {
       const res = await fetch(`${API_URL}/api/auth/crear-manual`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-admin-token": token },
-        body: JSON.stringify({ nombre, email, password, rol: rolManual, jugadorId: fichaManualEfectiva || undefined }),
+        body: JSON.stringify({ nombre, email, password, rol: rolManual, jugadorId: (rolManual !== "club" && fichaManualEfectiva) || undefined }),
       });
       if (manejarAuthError(res)) return;
       const data = await res.json().catch(() => ({}));
@@ -289,7 +291,13 @@ export default function AdminSocios({ token, salir }) {
             {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
         </label>
-        <label>
+        {rolManual === "club" && (
+          <p className="chronicle-status" style={{ margin: 0 }}>
+            Cuenta del club (para la tablet del local): entra en la zona de miembros y en el marcador puede elegir y
+            jugar cualquier partido pendiente sin que nadie meta su PIN. No tiene ficha de jugador ni permisos de admin.
+          </p>
+        )}
+        {rolManual !== "club" && <label>
           Ficha de jugador
           <SelectorFicha
             nombre={nombre}
@@ -297,7 +305,7 @@ export default function AdminSocios({ token, salir }) {
             value={fichaManualEfectiva}
             onChange={(v) => setFichaManual(v || "nueva")}
           />
-        </label>
+        </label>}
         <button type="submit" disabled={creando}>{creando ? "Creando…" : "Crear miembro"}</button>
       </form>
 
@@ -308,7 +316,9 @@ export default function AdminSocios({ token, salir }) {
           <li key={s.id} className="admin-list-item" style={{ alignItems: "flex-start" }}>
             <div>
               <strong>{s.nombre}</strong> — {s.email}
-              {s.jugador ? (
+              {s.rol === "club" ? (
+                <em style={{ display: "block", fontSize: ".8em", opacity: .85 }}>Cuenta del club (tablet), sin ficha de jugador.</em>
+              ) : s.jugador ? (
                 s.jugador.nombre !== s.nombre && (
                   <em style={{ display: "block", fontSize: ".8em", opacity: .85 }}>Ficha: {s.jugador.nombre}</em>
                 )
