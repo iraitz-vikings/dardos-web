@@ -654,13 +654,23 @@ function PartidaCompleta({ partida, token, miJugadorId, modoClub, onSalir }) {
   // lados, en la sala y en partida remota (en local están delante, en este
   // mismo dispositivo). Tampoco los que juegan en este dispositivo conmigo.
   const ladosAqui = ladosDelDispositivo(partidaActual, miJugadorId);
-  const idsRivales = ladosDe(partidaActual).flatMap((l, i) => (ladosAqui.includes(i) ? [] : l.jugadoresId));
+  // Los que juegan en el dispositivo de otro no emiten cámaras (usan las de
+  // su anfitrión, en la misma diana): no se espera por ellas, y las del
+  // anfitrión se rotulan con todos los que juegan en ese dispositivo.
+  const anfitrionesPartida = anfitrionesDe(partidaActual);
+  const idsRivales = ladosDe(partidaActual)
+    .flatMap((l, i) => (ladosAqui.includes(i) ? [] : l.jugadoresId))
+    .filter((id) => !anfitrionesPartida[id]);
+  const nombresCamaras = { ...nombresPorId };
+  for (const [invitado, anfitrion] of Object.entries(anfitrionesPartida)) {
+    if (nombresPorId[invitado] && nombresCamaras[anfitrion]) nombresCamaras[anfitrion] += ` y ${nombresPorId[invitado]}`;
+  }
   // Streams de las cámaras del rival (los guarda aquí, fuera del marcador, para
   // que sobrevivan al remontaje de cada leg) y se pintan en el hueco del
   // teclado cuando le toca tirar al rival.
   // La cuenta del club no es un jugador: sin cámaras (todos juegan delante de la tablet).
-  const camaras = modoClub ? null : <CamarasPartida partidaId={partidaActual.id} token={token} miJugadorId={miJugadorId} onRivalEstado={alCambiarRival} onMiRevisada={setMiRevisada} rivalIds={enSala || esRemota ? idsRivales : []} nombresPorId={nombresPorId} />;
-  const camarasRival = <CamarasRival rivales={rivales} nombresPorId={nombresPorId} />;
+  const camaras = modoClub ? null : <CamarasPartida partidaId={partidaActual.id} token={token} miJugadorId={miJugadorId} onRivalEstado={alCambiarRival} onMiRevisada={setMiRevisada} rivalIds={enSala || esRemota ? idsRivales : []} nombresPorId={nombresCamaras} />;
+  const camarasRival = <CamarasRival rivales={rivales} nombresPorId={nombresCamaras} />;
 
   if (enSala) {
     return (
