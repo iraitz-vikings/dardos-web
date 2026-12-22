@@ -7,6 +7,9 @@ export default function AdminMaquinas({ token, salir }) {
   const [nombre, setNombre] = useState("");
   const [creando, setCreando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
+  const [editandoId, setEditandoId] = useState(null);
+  const [nombreEditado, setNombreEditado] = useState("");
+  const [guardando, setGuardando] = useState(false);
 
   const cargar = () => {
     fetch(`${API_URL}/api/maquinas`)
@@ -49,6 +52,43 @@ export default function AdminMaquinas({ token, salir }) {
     }
   }
 
+  function empezarEdicion(m) {
+    setMensaje(null);
+    setEditandoId(m.id);
+    setNombreEditado(m.nombre);
+  }
+
+  async function guardarNombre(e) {
+    e.preventDefault();
+    const nuevo = nombreEditado.trim();
+    if (!nuevo) return;
+    setGuardando(true);
+    setMensaje(null);
+    try {
+      const res = await fetch(`${API_URL}/api/maquinas/${editandoId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-admin-token": token },
+        body: JSON.stringify({ nombre: nuevo }),
+      });
+      if (res.status === 401) {
+        setMensaje({ tipo: "error", texto: "Contraseña incorrecta. Vuelve a entrar." });
+        salir();
+        return;
+      }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setMensaje({ tipo: "error", texto: data.error || "No se pudo guardar el nombre." });
+        return;
+      }
+      setEditandoId(null);
+      cargar();
+    } catch {
+      setMensaje({ tipo: "error", texto: "Error de conexión." });
+    } finally {
+      setGuardando(false);
+    }
+  }
+
   async function borrar(id) {
     if (!confirm("¿Borrar esta máquina?")) return;
     setMensaje(null);
@@ -77,8 +117,27 @@ export default function AdminMaquinas({ token, salir }) {
       <ul>
         {maquinas.map((m) => (
           <li key={m.id} className="admin-list-item">
-            <span>{m.nombre}</span>
-            <button className="admin-link-btn" onClick={() => borrar(m.id)}>Borrar</button>
+            {editandoId === m.id ? (
+              <form onSubmit={guardarNombre} className="admin-inline-form" style={{ flex: 1, flexWrap: "wrap" }}>
+                <input
+                  value={nombreEditado}
+                  onChange={(e) => setNombreEditado(e.target.value)}
+                  aria-label="Nombre de la máquina"
+                  autoFocus
+                  style={{ flex: "1 1 10rem", minWidth: 0 }}
+                />
+                <button type="submit" disabled={guardando || !nombreEditado.trim()}>{guardando ? "Guardando…" : "Guardar"}</button>
+                <button type="button" disabled={guardando} onClick={() => setEditandoId(null)}>Cancelar</button>
+              </form>
+            ) : (
+              <>
+                <span>{m.nombre}</span>
+                <div style={{ display: "flex", gap: ".5rem" }}>
+                  <button className="admin-link-btn" disabled={guardando} onClick={() => empezarEdicion(m)}>Editar</button>
+                  <button className="admin-link-btn" onClick={() => borrar(m.id)}>Borrar</button>
+                </div>
+              </>
+            )}
           </li>
         ))}
       </ul>
